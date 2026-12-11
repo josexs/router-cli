@@ -1,134 +1,166 @@
-# Router CLI — TP-Link AX3000 / Archer AX55
+# Router CLI
 
-CLI para controlar tu router TP-Link (AX3000, Archer AX55 y similares) desde la terminal, sin pasar por la interfaz web.
+A command-line tool for managing compatible TP-Link routers directly from your terminal — without relying on the router's web interface.
 
-Funciona contra el protocolo HTTP local del router (login RSA + AES-128-CBC + firma HmacSHA256), replicado del firmware 1.5.x. Probado con **Archer AX55 v1.0** (firmware 1.5.12).
+It communicates with the router's local HTTP interface and currently targets the TP-Link firmware 1.5.x API.
 
-## Instalación
+> **Tested hardware:** TP-Link Archer AX55 v1.0 running firmware 1.5.12. Other AX3000 / Archer AX55 variants may behave differently. Compatibility with other models or firmware versions is not guaranteed.
 
-Requiere Node.js ≥ 20.
+## Features
+
+- Inspect router status, network information, uptime and connected clients.
+- View client connection details, including speed and signal information.
+- Identify clients using Home Assistant's device registry.
+- Export router and client information as JSON.
+- Manage Wi-Fi radios, including guest networks.
+- Rename connected devices.
+- Block and unblock devices.
+- Reboot the router.
+
+Commands that change router configuration ask for confirmation before proceeding.
+
+## Requirements
+
+- Node.js 20 or later.
+- A compatible TP-Link router reachable from the machine running the CLI.
+- Router administrator credentials.
+
+## Installation
+
+Clone the repository and link the CLI globally:
 
 ```bash
-cd ~/apps/router-cli
-npm install        # sin dependencias, solo para enlazar el binario
-npm run link       # disponible como `router`
+git clone https://github.com/josexs/router-cli.git
+cd router-cli
+npm install
+npm run link
 ```
 
-## Configuración
+The executable is then available as `router`.
 
-Crea `~/.router-cli/.env` (o usa el `.env` del propio proyecto):
+## Configuration
+
+Create the configuration directory and copy the example file:
 
 ```bash
-mkdir -p ~/.router-cli && cp .env.example ~/.router-cli/.env
-nano ~/.router-cli/.env
+mkdir -p ~/.router-cli
+cp .env.example ~/.router-cli/.env
 ```
+
+Edit `~/.router-cli/.env`:
 
 ```env
 ROUTER_HOST=192.168.1.254
-ROUTER_PASSWORD=tu-contraseña-de-admin
-ROUTER_USERNAME=            # vacío si tu router no usa usuario
+ROUTER_PASSWORD=your-router-admin-password
+ROUTER_USERNAME=
 ```
 
-> El `.env` está en `.gitignore` y **nunca** debe subirse a git. Contiene tu contraseña del router en texto plano.
+Leave `ROUTER_USERNAME` empty if your router does not require a separate username.
 
-### Home Assistant (opcional, para `identify`)
+Keep this file private. It contains your router administrator password in plain text. Never commit it or share it.
 
-`router identify` cruza las MAC de tus clientes con el registro de dispositivos de Home Assistant. Necesitas un token de HA (Perfil → Tokens de acceso de larga duración):
+### Optional: Home Assistant integration
+
+The `identify` command can match router clients against Home Assistant's device registry.
+
+Add a Home Assistant URL and a long-lived access token to the same configuration file:
 
 ```env
-HA_URL=https://tu-hass.ejemplo.com
-HA_TOKEN=eyJhbGciOiJIUzI1NiIs...
+HA_URL=https://your-home-assistant.example.com
+HA_TOKEN=your-long-lived-access-token
 ```
 
-## Comandos
+## Commands
 
-| Comando | Descripción | Seguridad |
-|---|---|---|
-| `router status` | Estado general: IPs, uptime, CPU/mem, WiFi, nº clientes | lectura |
-| `router clients` | Lista de dispositivos conectados con velocidad y señal | lectura |
-| `router identify` | Cruza MAC con Home Assistant (marca los sin nombre y sugiere) | lectura |
-| `router export [--output f]` | Vuelca clientes + info del router a JSON | lectura |
-| `router wifi status` | Estado de las 4 bandas | lectura |
-| `router wifi on\|off --band <b>` | Encender/apagar banda | confirmación |
-| `router rename <MAC> <nombre>` | Renombrar un dispositivo | confirmación |
-| `router block <MAC>` | Añadir a la lista de denegados (pierde Internet) | confirmación |
-| `router unblock <MAC>` | Quitar de la lista de denegados | confirmación |
-| `router reboot` | Reiniciar el router | confirmación |
+| Command | Description |
+| --- | --- |
+| `router status` | Show router status, network information, uptime, CPU/memory, Wi-Fi and client count. |
+| `router clients` | List connected devices with connection speed and signal details. |
+| `router identify` | Match client MAC addresses with Home Assistant devices. |
+| `router export [--output file]` | Export router and client information as JSON. |
+| `router wifi status` | Show the status of the Wi-Fi bands. |
+| `router wifi on\|off --band <band>` | Enable or disable a Wi-Fi band. |
+| `router rename <MAC> <name>` | Rename a connected device. |
+| `router block <MAC>` | Add a device to the router's block list. |
+| `router unblock <MAC>` | Remove a device from the block list. |
+| `router reboot` | Restart the router. |
 
-Todos los comandos que **modifican** el router piden confirmación `(y/N)` antes de ejecutar. Usa `-y/--yes` solo en `wifi` y `reboot` para automatización.
-
-### Ejemplos
+### Examples
 
 ```bash
-# Estado general
+# Show router status
 router status
 
-# Listar clientes
+# List connected clients
 router clients
 
-# Identificar con Home Assistant
+# Match clients with Home Assistant
 router identify
 
-# Exportar a JSON (stdout o archivo)
-router export --output clientes.json
+# Export client information
+router export --output clients.json
 
-# Renombrar un dispositivo (nombres sin espacios: usa _ o -)
-router rename E4-AE-E4-5A-E2-4B Camara_Salon_1
+# Rename a device (use underscores instead of spaces)
+router rename E4-AE-E4-5A-E2-4B Living_Room_Camera
 
-# Bloquear / desbloquear
+# Block or unblock a device
 router block E4-AE-E4-5A-E2-4B
 router unblock E4-AE-E4-5A-E2-4B
 
-# WiFi
+# Check Wi-Fi status
 router wifi status
+
+# Disable and re-enable a Wi-Fi band
 router wifi off --band 2g
 router wifi on --band guest5g
 
-# Reiniciar
+# Restart the router
 router reboot
 ```
 
-### Bandas WiFi (`--band`)
+### Wi-Fi band aliases
 
-| Alias | Banda |
-|---|---|
-| `2g` | WiFi 2.4G |
-| `5g` | WiFi 5G |
-| `guest2g` | Invitados 2.4G |
-| `guest5g` | Invitados 5G |
+| Alias | Network |
+| --- | --- |
+| `2g` | 2.4 GHz Wi-Fi |
+| `5g` | 5 GHz Wi-Fi |
+| `guest2g` | 2.4 GHz guest Wi-Fi |
+| `guest5g` | 5 GHz guest Wi-Fi |
 
-### Reglas de nombres (`rename`)
+### Device names
 
-El router solo acepta **letras, números, guiones (`-`) y guiones bajos (`_`)**. Nada de espacios ni acentos:
+The router only accepts letters, numbers, hyphens (`-`) and underscores (`_`) for device names. Spaces and accented characters are not supported.
 
 ```bash
-router rename E4-AE-E4-5A-E2-4B Camara_Salon_1   # ✅
-router rename E4-AE-E4-5A-E2-4B "Camara Salon 1" # ❌ (espacios)
+# Valid
+router rename E4-AE-E4-5A-E2-4B Living_Room_Camera
+
+# Invalid: spaces are not accepted
+router rename E4-AE-E4-5A-E2-4B "Living Room Camera"
 ```
 
-## Seguridad y precauciones
+## Safety notes
 
-- **Bloqueo de intentos**: el router bloquea el login 2 horas tras 10 intentos fallidos. Revisa bien `ROUTER_PASSWORD` antes de probar.
-- **Bloquear un dispositivo**: lo desconecta de la red y puede tardar en volver. Desbloquéalo con `router unblock <MAC>`.
-- **El `.env` es tu responsabilidad**: no lo subas a git, no lo compartas.
+- **Login lockout:** the router may block login attempts for two hours after ten failed attempts. Double-check your credentials before connecting.
+- **Blocking a device:** this removes the device's network access. Make sure you can identify the correct MAC address before running the command.
+- **Configuration changes:** commands that modify router settings require interactive confirmation. The `-y/--yes` option is available for Wi-Fi and reboot operations when automation is intentional.
+- **Credentials:** the local configuration file stores your router password in plain text. Protect it accordingly.
 
-## Estructura
+## How it works
 
+The CLI talks to the router's local management interface and implements the authentication and request-signing flow used by the supported firmware. It does not use TP-Link's cloud service.
+
+The implementation is based on observed behavior of the router's web interface. Firmware updates may change that interface and break compatibility.
+
+## Project structure
+
+```text
+bin/router-cli.js   CLI commands, prompts and output formatting
+src/tplink.js       TP-Link router client
+src/ha.js           Home Assistant integration
+.env.example        Configuration template
 ```
-bin/router-cli.js   # CLI (comandos, confirmaciones, formato)
-src/tplink.js       # Cliente del protocolo TP-Link (login RSA+AES+HmacSHA256)
-src/ha.js           # Cliente Home Assistant (registro de dispositivos vía websocket)
-.env.example        # Plantilla de configuración
-```
 
-## Protocolo (para curiosos)
+## License
 
-El router expone una API en `/cgi-bin/luci/;stok=<token>/...` con cifrado:
-
-1. `login?form=keys` y `login?form=auth` → claves RSA públicas (en claro)
-2. `login?form=login` → password cifrado con RSA-PKCS1 y firmado con **RSA-PKCS1-OAEP** + AES-128-CBC + hash SHA256 → devuelve `stok`
-3. Peticiones posteriores: body cifrado con AES-128-CBC, firma **HmacSHA256**, cookie `sysauth`, y `REPLACE_HASH` (el hash se renueva con cada request)
-4. `rename`: `admin/traffic?form=dev_name` con `operation=write&mac=<mac>&alias=<nombre>`
-5. `block`/`unblock`: `admin/access_control?form=black_devices` (`operation=block`) y `form=black_list` (`operation=remove`)
-
-Los formatos exactos se capturaron interceptando el JS de la propia web del router.
+MIT
